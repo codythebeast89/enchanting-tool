@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft Enchantment Ordering Tool</title>
+<meta name="description" content="Find the cheapest anvil order to combine Minecraft enchantments, with a version picker covering Beta 1.8 through the latest snapshot.">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   Enchant table build: deep violet / gold / emerald, pixel display
+   face for headings, soft glyph-rain backdrop, glint on selection.
+   Single committed dark theme (enchanting-table aesthetic).
+   ============================================================ */
+:root{
+  --bg0:#0d0719;
+  --bg1:#150b2b;
+  --panel:#1b1038cc;
+  --panel-solid:#1c1139;
+  --border:#3c2a68;
+  --border-soft:#2a1d4d;
+  --accent:#b08cff;       /* enchant lavender */
+  --accent-strong:#8f5cff;
+  --gold:#f3cf5c;         /* xp / levels */
+  --emerald:#55d6a3;      /* success / available */
+  --rose:#ff7a7a;         /* danger / locked */
+  --ink:#ece6ff;
+  --ink-dim:#a999d6;
+  --ink-faint:#776197;
+  --font-display:'Silkscreen', monospace;
+  --font-body:'Manrope', system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(ellipse 900px 500px at 15% -10%, #2a1a52 0%, transparent 60%),
+    radial-gradient(ellipse 900px 600px at 110% 10%, #1f3a4a 0%, transparent 55%),
+    linear-gradient(180deg, var(--bg0), var(--bg1) 40%, var(--bg0));
+  color:var(--ink);
+  font-family:var(--font-body);
+  min-height:100vh;
+  position:relative;
+  overflow-x:hidden;
+}
+#glyphCanvas{
+  position:fixed; inset:0; width:100%; height:100%;
+  z-index:0; pointer-events:none; opacity:.55;
+}
+a{color:var(--gold); text-decoration:none;}
+img.px-icon{image-rendering:pixelated; image-rendering:crisp-edges; display:inline-block; vertical-align:middle; object-fit:contain;}
+a:hover{text-decoration:underline;}
+button{font-family:inherit;}
+:focus-visible{outline:2px solid var(--gold); outline-offset:2px; border-radius:4px;}
+
+.wrap{
+  position:relative; z-index:1;
+  max-width:1100px; margin:0 auto;
+  padding:36px 20px 60px;
+}
+
+/* ---------- header ---------- */
+header.hero{text-align:center; margin-bottom:28px;}
+.hero-badge{
+  display:inline-flex; align-items:center; gap:8px;
+  font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--ink-dim); background:var(--panel); border:1px solid var(--border-soft);
+  padding:6px 14px; border-radius:999px; margin-bottom:18px;
+}
+.hero-badge .dot{width:6px;height:6px;border-radius:50%;background:var(--emerald); box-shadow:0 0 8px var(--emerald); animation:pulseDot 2.2s ease-in-out infinite;}
+@keyframes pulseDot{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+.title-stack{position:relative; margin:0 0 10px;}
+.title-stack .title-glow, .title-stack h1{
+  font-family:var(--font-display);
+  font-size:clamp(22px,4.2vw,40px);
+  line-height:1.25;
+  margin:0; text-wrap:balance;
+}
+.title-stack .title-glow{
+  position:absolute; inset:0; z-index:0;
+  color:var(--accent-strong); filter:blur(16px); opacity:.6;
+}
+h1{
+  position:relative; z-index:1;
+  background:linear-gradient(90deg,#fff 0%, var(--accent) 45%, var(--gold) 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent;
+}
+.subtitle{
+  color:var(--ink-dim); font-size:15px; max-width:560px; margin:0 auto 4px;
+  text-wrap:balance;
+}
+.credit-line{font-size:12.5px; color:var(--ink-faint); margin-top:10px;}
+
+/* ---------- generic panel ---------- */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border-soft);
+  border-radius:16px;
+  padding:20px 22px;
+  backdrop-filter:blur(6px);
+  box-shadow:0 1px 0 #ffffff08 inset, 0 18px 40px -22px #000a;
+}
+.panel + .panel{margin-top:18px;}
+.panel h2{
+  font-family:var(--font-display);
+  font-size:15px; letter-spacing:.03em;
+  margin:0 0 4px; color:var(--ink);
+  display:flex; align-items:center; gap:10px;
+}
+.panel h2 .step-no{
+  display:inline-grid; place-items:center;
+  width:22px; height:22px; border-radius:6px;
+  background:var(--accent-strong); color:#120826;
+  font-size:12px;
+}
+.panel .hint{font-size:13px; color:var(--ink-dim); margin:0 0 16px;}
+
+details.about{
+  border:1px solid var(--border-soft); border-radius:12px;
+  padding:4px 16px; margin-bottom:10px; background:var(--panel);
+}
+details.about summary{
+  cursor:pointer; padding:10px 0; font-weight:700; color:var(--accent);
+  font-size:13.5px; list-style:none;
+}
+details.about summary::-webkit-details-marker{display:none;}
+details.about summary::before{content:"▸ "; color:var(--gold);}
+details.about[open] summary::before{content:"▾ ";}
+details.about p{font-size:13.5px; color:var(--ink-dim); line-height:1.6; margin:0 0 14px;}
+
+/* ---------- version picker ---------- */
+.version-row{display:flex; gap:16px; flex-wrap:wrap; align-items:center;}
+.version-select-wrap{position:relative; min-width:260px; flex:1;}
+select#versionSelect{
+  width:100%; appearance:none;
+  background:var(--panel-solid); color:var(--ink);
+  border:1px solid var(--border); border-radius:10px;
+  padding:12px 38px 12px 14px;
+  font-family:var(--font-display); font-size:14px;
+  cursor:pointer;
+  transition:border-color .15s, box-shadow .15s;
+}
+select#versionSelect:hover{border-color:var(--accent);}
+select#versionSelect:focus{border-color:var(--gold); box-shadow:0 0 0 3px #f3cf5c2a;}
+.version-select-wrap::after{
+  content:"▾"; position:absolute; right:14px; top:50%; transform:translateY(-50%);
+  color:var(--gold); pointer-events:none; font-size:13px;
+}
+.version-timeline{
+  display:flex; gap:4px; margin-top:12px; flex-wrap:wrap;
+}
+.version-timeline .tick{
+  flex:1; min-width:6px; height:5px; border-radius:3px;
+  background:var(--border-soft);
+}
+.version-timeline .tick.done{background:var(--accent-strong);}
+.version-timeline .tick.current{background:var(--gold); box-shadow:0 0 8px var(--gold);}
+
+.version-news{
+  margin-top:14px; padding:12px 14px; border-radius:10px;
+  background:#14092a; border:1px dashed var(--border);
+  font-size:13px; color:var(--ink-dim);
+  animation:fadeSlide .35s ease both;
+}
+.version-news b{color:var(--gold); font-weight:700;}
+.version-news .chip-list{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+.version-news .chip{
+  background:#241149; border:1px solid var(--border); color:var(--accent);
+  border-radius:999px; padding:3px 10px; font-size:12px; font-weight:600;
+}
+@keyframes fadeSlide{from{opacity:0; transform:translateY(-6px);} to{opacity:1; transform:translateY(0);}}
+
+/* ---------- layout ---------- */
+.layout{display:grid; grid-template-columns:1.05fr 1fr; gap:20px; margin-top:20px; align-items:start;}
+@media (max-width:880px){.layout{grid-template-columns:1fr;}}
+
+/* ---------- item grid ---------- */
+.cat-label{
+  font-size:11px; text-transform:uppercase; letter-spacing:.09em;
+  color:var(--ink-faint); margin:14px 0 8px;
+}
+.cat-label:first-of-type{margin-top:0;}
+.item-grid{display:flex; flex-wrap:wrap; gap:8px;}
+.item-btn{
+  position:relative;
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  width:76px; padding:10px 6px 8px;
+  background:#140b29; border:1px solid var(--border-soft); border-radius:10px;
+  color:var(--ink-dim); cursor:pointer;
+  transition:transform .12s, border-color .15s, box-shadow .15s, color .15s;
+}
+.item-btn:hover:not(.locked){transform:translateY(-2px); border-color:var(--accent); color:var(--ink);}
+.item-btn img.px-icon{width:30px; height:30px;}
+.item-btn .lbl{font-size:10.5px; font-weight:600; text-align:center; line-height:1.2;}
+.item-btn.active{
+  border-color:var(--gold); color:#fff;
+  background:linear-gradient(160deg,#2a1a4f,#1c1139);
+  box-shadow:0 0 0 1px var(--gold), 0 0 18px -4px var(--gold);
+}
+.item-btn.active img.px-icon{filter:drop-shadow(0 0 5px #f3cf5caa);}
+.item-btn.locked{opacity:.38; cursor:not-allowed; filter:grayscale(.6);}
+.item-btn.locked .lbl{color:var(--ink-faint);}
+.item-btn .lock-badge{
+  position:absolute; top:-6px; right:-6px;
+  background:#2a1a4f; border:1px solid var(--border); border-radius:999px;
+  font-size:8.5px; padding:2px 5px; color:var(--rose); font-weight:700;
+}
+
+/* ---------- enchant groups ---------- */
+#enchantSection{display:none;}
+.group-card{
+  border:1px solid var(--border-soft); border-radius:12px;
+  padding:12px 14px; margin-bottom:10px; background:#140b29;
+}
+.group-card.multi::before{
+  content:"choose at most one"; display:block; font-size:10.5px;
+  color:var(--ink-faint); text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px;
+}
+.enchant-row{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:7px 0; border-top:1px solid var(--border-soft);
+}
+.enchant-row:first-of-type{border-top:none; padding-top:2px;}
+.enchant-name{
+  flex:0 0 150px; font-size:13.5px; font-weight:700; color:var(--ink);
+}
+.enchant-name .lv-badge{
+  font-size:10.5px; font-weight:600; color:var(--ink-faint); margin-left:4px;
+}
+.level-pills{display:flex; gap:5px; flex-wrap:wrap;}
+.pill{
+  min-width:28px; height:28px; padding:0 6px;
+  border-radius:7px; border:1px solid var(--border);
+  background:#1c1139; color:var(--ink-dim);
+  font-weight:700; font-size:12.5px; cursor:pointer;
+  position:relative; overflow:hidden;
+  transition:transform .1s, border-color .15s, color .15s, background .15s;
+}
+.pill:hover{border-color:var(--accent); color:var(--ink);}
+.pill.on{
+  background:linear-gradient(135deg,#3a2470,#5b35a8);
+  border-color:var(--accent); color:#fff; transform:translateY(-1px);
+  box-shadow:0 2px 14px -2px #8f5cffaa;
+}
+.pill.on::after{
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(115deg,transparent 20%, #ffffff55 45%, transparent 70%);
+  background-size:220% 220%;
+  animation:glint 2.6s linear infinite;
+}
+@keyframes glint{0%{background-position:160% 0;}100%{background-position:-60% 0;}}
+.pill.dim{opacity:.3; pointer-events:none;}
+
+.overrides{display:flex; flex-direction:column; gap:10px; margin-top:16px;}
+.chk-row{display:flex; align-items:center; gap:9px; font-size:13px; color:var(--ink-dim); cursor:pointer;}
+.chk-row input{accent-color:var(--accent-strong); width:15px; height:15px; cursor:pointer;}
+.warn-banner{
+  margin-top:10px; padding:10px 12px; border-radius:9px;
+  background:#2a1313; border:1px solid #6b2a2a; color:#ffb3b3; font-size:12.5px;
+  display:none;
+}
+
+/* ---------- mode + calculate ---------- */
+.mode-row{display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;}
+.mode-opt{
+  flex:1; min-width:150px; display:flex; align-items:center; gap:8px;
+  border:1px solid var(--border-soft); border-radius:10px; padding:10px 12px;
+  cursor:pointer; font-size:12.5px; color:var(--ink-dim);
+}
+.mode-opt:has(input:checked){border-color:var(--gold); color:var(--ink); background:#1e1240;}
+.mode-opt input{accent-color:var(--gold);}
+
+.calc-btn{
+  width:100%; margin-top:16px; padding:15px;
+  background:linear-gradient(135deg,#6a3fd1,#9c5cff);
+  border:1px solid #b08cff; border-radius:12px;
+  color:#fff; font-family:var(--font-display); font-size:14px;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  cursor:pointer; transition:transform .12s, box-shadow .15s, filter .15s;
+  box-shadow:0 10px 26px -10px #8f5cffaa;
+}
+.calc-btn:hover{transform:translateY(-1px); filter:brightness(1.07);}
+.calc-btn:active{transform:translateY(1px) scale(.99);}
+.calc-btn:disabled{opacity:.35; cursor:not-allowed; filter:grayscale(.4);}
+.calc-btn svg{width:18px; height:18px;}
+
+/* ---------- right column states ---------- */
+.state-empty{
+  display:flex; flex-direction:column; align-items:center; text-align:center;
+  gap:10px; padding:50px 10px; color:var(--ink-faint);
+}
+
+.progress-box{display:none; flex-direction:column; align-items:center; gap:14px; padding:40px 10px;}
+.anvil-wrap{position:relative; width:64px; height:54px;}
+.anvil-wrap svg{width:64px; height:54px; stroke:var(--gold); fill:none; stroke-width:1.4;}
+.hammer{position:absolute; top:-22px; left:30px; width:28px; height:28px; transform-origin:4px 26px;
+  animation:swing 1s ease-in-out infinite;}
+.hammer svg{width:28px; height:28px; stroke:var(--ink); fill:none; stroke-width:1.6;}
+@keyframes swing{0%,100%{transform:rotate(-32deg);}50%{transform:rotate(6deg);}}
+.spark{position:absolute; width:4px; height:4px; border-radius:50%; background:var(--gold);
+  box-shadow:0 0 6px var(--gold); opacity:0; animation:spark 1s ease-out infinite;}
+@keyframes spark{0%{opacity:0; transform:translate(0,0) scale(1);}10%{opacity:1;}100%{opacity:0; transform:translate(var(--dx),var(--dy)) scale(.3);}}
+.progress-label{font-family:var(--font-display); font-size:13px; color:var(--ink-dim);}
+.progress-label .dots::after{content:""; animation:dots 1.2s steps(4) infinite;}
+@keyframes dots{0%{content:"";}25%{content:".";}50%{content:"..";}75%{content:"...";}100%{content:"";}}
+
+.error-box{display:none; padding:26px 16px; text-align:center; color:#ffb3b3;}
+.error-box svg{width:34px; height:34px; margin-bottom:8px;}
+
+.results{display:none;}
+.cost-tiles{display:flex; gap:10px; margin-bottom:16px;}
+.tile{
+  flex:1; border:1px solid var(--border-soft); border-radius:12px;
+  padding:14px 14px 12px; background:linear-gradient(160deg,#1e1240,#140b29);
+}
+.tile .tile-label{font-size:10.5px; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-faint);}
+.tile .tile-value{font-family:var(--font-display); font-size:24px; margin-top:4px;
+  color:var(--gold); text-shadow:0 0 14px #f3cf5c55;}
+.tile.xp .tile-value{color:var(--emerald); text-shadow:0 0 14px #55d6a355;}
+.tile .tile-sub{font-size:11px; color:var(--ink-faint); margin-top:2px;}
+.timing-note{font-size:12px; color:var(--ink-faint); margin:-6px 0 14px;}
+
+.steps{list-style:none; margin:0; padding:0; counter-reset:step;}
+.step{
+  counter-increment:step;
+  display:flex; gap:12px; padding:12px 0; position:relative;
+  opacity:0; transform:translateY(10px);
+  animation:stepIn .45s ease forwards;
+}
+.step::before{
+  content:counter(step);
+  flex:0 0 26px; height:26px; border-radius:7px;
+  background:var(--accent-strong); color:#120826; font-weight:800; font-size:12px;
+  display:grid; place-items:center;
+}
+.step:not(:last-child){border-bottom:1px dashed var(--border-soft);}
+@keyframes stepIn{to{opacity:1; transform:translateY(0);}}
+.step-body{flex:1; min-width:0;}
+.combine-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13.5px;}
+.combine-row .ico{display:inline-flex; align-items:center; gap:5px; background:#1c1139;
+  border:1px solid var(--border-soft); border-radius:8px; padding:4px 8px 4px 5px;}
+.combine-row .ico img.px-icon{width:18px; height:18px;}
+.combine-row .plus{color:var(--gold); font-weight:800;}
+.step-meta{display:flex; gap:12px; flex-wrap:wrap; font-size:11.5px; color:var(--ink-faint); margin-top:6px;}
+.step-meta b{color:var(--ink-dim); font-weight:700;}
+.note-box{margin-top:14px; padding:10px 12px; border-radius:9px; background:#14092a;
+  border:1px dashed var(--border); font-size:12px; color:var(--ink-dim); display:none;}
+
+footer{
+  text-align:center; margin-top:44px; font-size:12px; color:var(--ink-faint);
+  display:flex; flex-direction:column; gap:4px;
+}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001s !important; animation-iteration-count:1 !important; transition-duration:.001s !important;}
+}
+</style>
+</head>
+<body>
+<canvas id="glyphCanvas"></canvas>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-badge"><span class="dot"></span> anvil-order solver &middot; runs entirely in your browser</div>
+    <div class="title-stack">
+      <div class="title-glow" aria-hidden="true">Minecraft Enchantment<br>Ordering Tool</div>
+      <h1>Minecraft Enchantment<br>Ordering Tool</h1>
+    </div>
+    <p class="subtitle">Pick an item, choose your enchantments, and this finds the cheapest order to combine them on an anvil — in XP and in prior-work penalty.</p>
+    <p class="credit-line">An independent clone of <a href="https://iamcal.github.io/enchant-order/" target="_blank" rel="noopener">iamcal/enchant-order</a>, rebuilt with a Minecraft-version timeline &amp; new animations.</p>
+  </header>
+
+  <details class="about" open>
+    <summary>About anvil mechanics</summary>
+    <p>Every time you work an item on an anvil, its <b>prior work penalty</b> doubles (1 → 2 → 4 → 8…), and that penalty is added to every future combine. Combine books in the wrong order and a cheap enchant can push you past the vanilla "Too Expensive!" ceiling of 39 levels. This tool brute-forces every combine order (small enough sets finish in milliseconds) and reports the cheapest path.</p>
+  </details>
+  <details class="about">
+    <summary>About the version timeline</summary>
+    <p>Minecraft's enchantment <em>levels</em> (e.g. Sharpness I–V) have stayed fixed since each enchantment debuted — what's actually changed, release to release, is <b>which enchantments and items exist at all</b>. The version picker below walks that real history: pick an old version and newer enchantments (Mending, Riptide, Soul Speed…) and items (Trident, Crossbow, Mace…) simply disappear from the list, exactly as they would have in that version of the game.</p>
+  </details>
+
+  <section class="panel">
+    <h2><span class="step-no">V</span> Minecraft version</h2>
+    <p class="hint">Only enchantments &amp; items that existed in this version are selectable below.</p>
+    <div class="version-row">
+      <div class="version-select-wrap">
+        <select id="versionSelect" aria-label="Minecraft version"></select>
+      </div>
+    </div>
+    <div class="version-timeline" id="versionTimeline"></div>
+    <div class="version-news" id="versionNews"></div>
+  </section>
+
+  <div class="layout">
+    <div class="col-left">
+      <section class="panel">
+        <h2><span class="step-no">1</span> Choose an item</h2>
+        <p class="hint">Enchanted books apply any enchantment, regardless of item.</p>
+        <div id="itemGrid"></div>
+      </section>
+
+      <section class="panel" id="enchantSection">
+        <h2><span class="step-no">2</span> Choose enchantments &amp; target level</h2>
+        <p class="hint" id="enchantHint">Tap a level to select it. Conflicting enchantments grey out automatically.</p>
+        <div id="enchantGroups"></div>
+
+        <div class="overrides">
+          <label class="chk-row"><input type="checkbox" id="allowIncompatible"> Allow incompatible enchantments together</label>
+          <label class="chk-row"><input type="checkbox" id="allowMany"> Allow more than 10 enchantments</label>
+        </div>
+        <div class="warn-banner" id="warnBanner"></div>
+
+        <h2 style="margin-top:20px;"><span class="step-no">3</span> Optimize for</h2>
+        <div class="mode-row">
+          <label class="mode-opt"><input type="radio" name="mode" value="levels" checked> Least XP / Levels</label>
+          <label class="mode-opt"><input type="radio" name="mode" value="prior_work"> Least prior-work penalty</label>
+        </div>
+
+        <button class="calc-btn" id="calcBtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18l-2-5H5z"/><path d="M8 13l1-5h6l1 5"/><path d="M12 8V4"/></svg>
+          Calculate optimal order
+        </button>
+      </section>
+    </div>
+
+    <div class="col-right">
+      <section class="panel" id="resultsPanel">
+        <h2><span class="step-no">★</span> Solution</h2>
+
+        <div class="state-empty" id="emptyState">
+          <img src="images/book.gif" alt="" class="px-icon" style="width:46px;height:46px;opacity:.6">
+          <div>Choose an item and at least one enchantment to begin.</div>
+        </div>
+
+        <div class="progress-box" id="progressBox">
+          <div class="anvil-wrap">
+            <svg viewBox="0 0 64 54"><path d="M8 40h48l-6-14H14z"/><path d="M20 26l3-14h18l3 14"/><path d="M4 44h56v6H4z"/></svg>
+            <div class="hammer"><svg viewBox="0 0 28 28"><path d="M4 24l14-14"/><path d="M14 4l6 2-2 6-6-2z"/></svg></div>
+          </div>
+          <div class="progress-label">Hammering out the cheapest order<span class="dots"></span></div>
+        </div>
+
+        <div class="error-box" id="errorBox">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2l10 18H2z"/><path d="M12 9v5"/><path d="M12 17h.01"/></svg>
+          <div id="errorText">No solution found.</div>
+        </div>
+
+        <div class="results" id="resultsBox">
+          <div class="cost-tiles">
+            <div class="tile levels">
+              <div class="tile-label">Cumulative levels</div>
+              <div class="tile-value" id="levelsValue">0</div>
+            </div>
+            <div class="tile xp">
+              <div class="tile-label">Total XP</div>
+              <div class="tile-value" id="xpValue">0</div>
+              <div class="tile-sub" id="xpRangeSub"></div>
+            </div>
+          </div>
+          <p class="timing-note" id="timingNote"></p>
+          <ol class="steps" id="stepsList"></ol>
+          <div class="note-box" id="xpNote">The two XP figures are the difference between saving every level up front versus earning levels between each anvil step.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <div>Solver logic ported faithfully from the original project's anvil-cost algorithm.</div>
+    <div>Original tool &amp; data by Cal Henderson — <a href="https://github.com/iamcal/enchant-order" target="_blank" rel="noopener">source on GitHub</a>.</div>
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   DATA — ported from iamcal/enchant-order's data.js, annotated
+   with the real Minecraft version each enchantment / item debuted.
+   ============================================================ */
+const VERSIONS = [
+  {id:'b1.8',     label:'Beta 1.8',  sub:'Adventure Update',    year:'2011'},
+  {id:'b1.9',     label:'Beta 1.9',  sub:'Bow enchantments',    year:'2011'},
+  {id:'r1.0',     label:'1.0',       sub:'Release',             year:'2011'},
+  {id:'r1.7',     label:'1.7',       sub:'Fishing Update',      year:'2014'},
+  {id:'r1.8',     label:'1.8',       sub:'Bountiful Update',    year:'2014'},
+  {id:'r1.9',     label:'1.9',       sub:'Combat Update',       year:'2016'},
+  {id:'r1.13',    label:'1.13',      sub:'Update Aquatic',      year:'2018'},
+  {id:'r1.14',    label:'1.14',      sub:'Village & Pillage',   year:'2019'},
+  {id:'r1.16',    label:'1.16',      sub:'Nether Update',       year:'2020'},
+  {id:'r1.19',    label:'1.19',      sub:'The Wild Update',     year:'2022'},
+  {id:'r1.20',    label:'1.20',      sub:'Trails & Tales',      year:'2023'},
+  {id:'r1.21',    label:'1.21',      sub:'Tricky Trials',       year:'2024'},
+  {id:'snapshot', label:'Latest',    sub:'Mounts of Mayhem (snapshot)', year:'2026'},
+];
+const vIdx = id => VERSIONS.findIndex(v => v.id === id);
+const availAt = (since, verId) => vIdx(since) <= vIdx(verId);
+
+const ALL_ARMOR_TOOLS = ["helmet","chestplate","leggings","boots","pickaxe","shovel","axe","sword","hoe","brush",
+  "fishing_rod","bow","shears","flint_and_steel","carrot_on_a_stick","warped_fungus_on_a_stick","shield","elytra",
+  "trident","turtle_shell","crossbow","mace","spear"];
+const CURSE_ITEMS = ["helmet","chestplate","leggings","boots","pickaxe","shovel","axe","sword","hoe","brush",
+  "fishing_rod","bow","shears","flint_and_steel","carrot_on_a_stick","warped_fungus_on_a_stick","shield","elytra",
+  "pumpkin","trident","turtle_shell","crossbow","mace","spear"];
+
+const ENCHANTS = {
+  protection:          {name:"Protection",          levelMax:4, weight:1, incompatible:["blast_protection","fire_protection","projectile_protection"], items:["helmet","chestplate","leggings","boots","turtle_shell"], since:'b1.8'},
+  fire_protection:     {name:"Fire Protection",     levelMax:4, weight:1, incompatible:["blast_protection","protection","projectile_protection"], items:["helmet","chestplate","leggings","boots","turtle_shell"], since:'b1.8'},
+  blast_protection:    {name:"Blast Protection",    levelMax:4, weight:2, incompatible:["fire_protection","protection","projectile_protection"], items:["helmet","chestplate","leggings","boots","turtle_shell"], since:'b1.8'},
+  projectile_protection:{name:"Projectile Protection",levelMax:4, weight:1, incompatible:["protection","blast_protection","fire_protection"], items:["helmet","chestplate","leggings","boots","turtle_shell"], since:'b1.8'},
+  feather_falling:     {name:"Feather Falling",     levelMax:4, weight:1, incompatible:[], items:["boots"], since:'b1.8'},
+  respiration:         {name:"Respiration",         levelMax:3, weight:2, incompatible:[], items:["helmet","turtle_shell"], since:'b1.8'},
+  aqua_affinity:       {name:"Aqua Affinity",       levelMax:1, weight:2, incompatible:[], items:["helmet","turtle_shell"], since:'b1.8'},
+  thorns:              {name:"Thorns",              levelMax:3, weight:4, incompatible:[], items:["helmet","chestplate","leggings","boots","turtle_shell"], since:'b1.8'},
+  sharpness:           {name:"Sharpness",           levelMax:5, weight:1, incompatible:["bane_of_arthropods","smite"], items:["sword","axe","spear"], since:'b1.8'},
+  smite:               {name:"Smite",               levelMax:5, weight:1, incompatible:["bane_of_arthropods","sharpness","density","breach"], items:["sword","axe","mace","spear"], since:'b1.8'},
+  bane_of_arthropods:  {name:"Bane of Arthropods",  levelMax:5, weight:1, incompatible:["smite","sharpness","density","breach"], items:["sword","axe","mace","spear"], since:'b1.8'},
+  knockback:           {name:"Knockback",           levelMax:2, weight:1, incompatible:[], items:["sword","spear"], since:'b1.8'},
+  fire_aspect:         {name:"Fire Aspect",         levelMax:2, weight:2, incompatible:[], items:["sword","mace","spear"], since:'b1.8'},
+  efficiency:          {name:"Efficiency",          levelMax:5, weight:1, incompatible:[], items:["pickaxe","shovel","axe","hoe","shears"], since:'b1.8'},
+  silk_touch:          {name:"Silk Touch",          levelMax:1, weight:4, incompatible:["fortune"], items:["pickaxe","shovel","axe","hoe"], since:'b1.8'},
+  unbreaking:          {name:"Unbreaking",          levelMax:3, weight:1, incompatible:[], items:ALL_ARMOR_TOOLS, since:'b1.8'},
+  fortune:             {name:"Fortune",             levelMax:3, weight:2, incompatible:["silk_touch"], items:["pickaxe","shovel","axe","hoe"], since:'b1.8'},
+  power:               {name:"Power",                levelMax:5, weight:1, incompatible:[], items:["bow"], since:'b1.9'},
+  punch:               {name:"Punch",                levelMax:2, weight:2, incompatible:[], items:["bow"], since:'b1.9'},
+  flame:               {name:"Flame",                levelMax:1, weight:2, incompatible:[], items:["bow"], since:'b1.9'},
+  infinity:            {name:"Infinity",             levelMax:1, weight:4, incompatible:["mending"], items:["bow"], since:'b1.9'},
+  looting:             {name:"Looting",               levelMax:3, weight:2, incompatible:[], items:["sword","spear"], since:'r1.0'},
+  luck_of_the_sea:     {name:"Luck of the Sea",       levelMax:3, weight:2, incompatible:[], items:["fishing_rod"], since:'r1.7'},
+  lure:                {name:"Lure",                  levelMax:3, weight:2, incompatible:[], items:["fishing_rod"], since:'r1.7'},
+  depth_strider:       {name:"Depth Strider",         levelMax:3, weight:2, incompatible:["frost_walker"], items:["boots"], since:'r1.8'},
+  sweeping:            {name:"Sweeping Edge",         levelMax:3, weight:2, incompatible:[], items:["sword"], since:'r1.8'},
+  frost_walker:        {name:"Frost Walker",          levelMax:2, weight:2, incompatible:["depth_strider"], items:["boots"], since:'r1.9'},
+  mending:             {name:"Mending",               levelMax:1, weight:2, incompatible:["infinity"], items:ALL_ARMOR_TOOLS, since:'r1.9'},
+  binding_curse:       {name:"Curse of Binding",      levelMax:1, weight:4, incompatible:[], items:["helmet","chestplate","leggings","boots","elytra","pumpkin","turtle_shell"], since:'r1.9'},
+  vanishing_curse:      {name:"Curse of Vanishing",    levelMax:1, weight:4, incompatible:[], items:CURSE_ITEMS, since:'r1.9'},
+  loyalty:              {name:"Loyalty",               levelMax:3, weight:1, incompatible:["riptide"], items:["trident"], since:'r1.13'},
+  riptide:              {name:"Riptide",               levelMax:3, weight:2, incompatible:["channeling","loyalty"], items:["trident"], since:'r1.13'},
+  channeling:           {name:"Channeling",            levelMax:1, weight:4, incompatible:["riptide"], items:["trident"], since:'r1.13'},
+  impaling:             {name:"Impaling",              levelMax:5, weight:2, incompatible:[], items:["trident"], since:'r1.13'},
+  multishot:            {name:"Multishot",             levelMax:1, weight:2, incompatible:["piercing"], items:["crossbow"], since:'r1.14'},
+  piercing:             {name:"Piercing",              levelMax:4, weight:1, incompatible:["multishot"], items:["crossbow"], since:'r1.14'},
+  quick_charge:         {name:"Quick Charge",          levelMax:3, weight:1, incompatible:[], items:["crossbow"], since:'r1.14'},
+  soul_speed:           {name:"Soul Speed",            levelMax:3, weight:4, incompatible:[], items:["boots"], since:'r1.16'},
+  swift_sneak:          {name:"Swift Sneak",           levelMax:3, weight:4, incompatible:[], items:["leggings"], since:'r1.19'},
+  density:              {name:"Density",               levelMax:5, weight:1, incompatible:["breach","smite","bane_of_arthropods"], items:["mace"], since:'r1.21'},
+  breach:               {name:"Breach",                levelMax:4, weight:2, incompatible:["density","smite","bane_of_arthropods"], items:["mace"], since:'r1.21'},
+  wind_burst:           {name:"Wind Burst",            levelMax:3, weight:2, incompatible:[], items:["mace"], since:'r1.21'},
+  lunge:                {name:"Lunge",                 levelMax:3, weight:1, incompatible:[], items:["spear"], since:'snapshot'},
+};
+
+const ITEMS = [
+  {id:'helmet', name:'Helmet', since:'b1.8', cat:'Armor'},
+  {id:'chestplate', name:'Chestplate', since:'b1.8', cat:'Armor'},
+  {id:'leggings', name:'Leggings', since:'b1.8', cat:'Armor'},
+  {id:'boots', name:'Boots', since:'b1.8', cat:'Armor'},
+  {id:'turtle_shell', name:'Turtle Shell', since:'r1.13', cat:'Armor'},
+  {id:'elytra', name:'Elytra', since:'r1.9', cat:'Armor'},
+  {id:'sword', name:'Sword', since:'b1.8', cat:'Melee'},
+  {id:'axe', name:'Axe', since:'b1.8', cat:'Melee'},
+  {id:'mace', name:'Mace', since:'r1.21', cat:'Melee'},
+  {id:'spear', name:'Spear', since:'snapshot', cat:'Melee'},
+  {id:'trident', name:'Trident', since:'r1.13', cat:'Ranged'},
+  {id:'bow', name:'Bow', since:'b1.8', cat:'Ranged'},
+  {id:'crossbow', name:'Crossbow', since:'r1.14', cat:'Ranged'},
+  {id:'pickaxe', name:'Pickaxe', since:'b1.8', cat:'Tools'},
+  {id:'shovel', name:'Shovel', since:'b1.8', cat:'Tools'},
+  {id:'hoe', name:'Hoe', since:'b1.8', cat:'Tools'},
+  {id:'shield', name:'Shield', since:'r1.9', cat:'Tools'},
+  {id:'brush', name:'Brush', since:'r1.20', cat:'Tools'},
+  {id:'fishing_rod', name:'Fishing Rod', since:'b1.8', cat:'Utility'},
+  {id:'shears', name:'Shears', since:'b1.8', cat:'Utility'},
+  {id:'flint_and_steel', name:'Flint and Steel', since:'b1.8', cat:'Utility'},
+  {id:'carrot_on_a_stick', name:'Carrot on a Stick', since:'r1.0', cat:'Utility'},
+  {id:'warped_fungus_on_a_stick', name:'Warped Fungus on a Stick', since:'r1.16', cat:'Utility'},
+  {id:'pumpkin', name:'Pumpkin', since:'b1.8', cat:'Utility'},
+  {id:'book', name:'Book', since:'b1.8', cat:'Utility'},
+];
+
+const ICON_IDS = new Set(ITEMS.map(i => i.id));
+function iconSvg(id, size){
+  const src = ICON_IDS.has(id) ? id : 'book';
+  const dim = size ? ` style="width:${size}px;height:${size}px"` : '';
+  return `<img src="images/${src}.gif" alt="" class="px-icon"${dim}>`;
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let state = {
+  version: 'snapshot',
+  item: null,
+  levels: {},        // enchantId -> level (0 = off)
+  allowIncompatible: false,
+  allowMany: false,
+  mode: 'levels',
+};
+const ENCHANT_LIMIT = 10;
+
+/* ============================================================
+   VERSION UI
+   ============================================================ */
+const versionSelect = document.getElementById('versionSelect');
+VERSIONS.forEach(v => {
+  const opt = document.createElement('option');
+  opt.value = v.id;
+  opt.textContent = `${v.label} — ${v.sub} (${v.year})`;
+  versionSelect.appendChild(opt);
+});
+versionSelect.value = state.version;
+
+function renderVersionTimeline(){
+  const idx = vIdx(state.version);
+  const el = document.getElementById('versionTimeline');
+  el.innerHTML = VERSIONS.map((v,i) => {
+    const cls = i === idx ? 'current' : (i < idx ? 'done' : '');
+    return `<div class="tick ${cls}" title="${v.label}"></div>`;
+  }).join('');
+}
+
+function renderVersionNews(){
+  const el = document.getElementById('versionNews');
+  const idx = vIdx(state.version);
+  if (idx === 0){
+    el.innerHTML = `<b>${VERSIONS[0].label} — ${VERSIONS[0].sub}:</b> the enchanting table's debut. Baseline set of protection, combat and tool enchantments becomes selectable.`;
+    return;
+  }
+  const v = VERSIONS[idx];
+  const newEnchants = Object.entries(ENCHANTS).filter(([,e]) => e.since === v.id).map(([,e]) => e.name);
+  const newItems = ITEMS.filter(i => i.since === v.id).map(i => i.name);
+  if (!newEnchants.length && !newItems.length){
+    el.innerHTML = `<b>${v.label} — ${v.sub}:</b> no new enchantments or enchantable items this release.`;
+    return;
+  }
+  let html = `<b>${v.label} — ${v.sub} (${v.year}):</b> `;
+  const parts = [];
+  if (newItems.length) parts.push(`${newItems.length} new item${newItems.length>1?'s':''}`);
+  if (newEnchants.length) parts.push(`${newEnchants.length} new enchantment${newEnchants.length>1?'s':''}`);
+  html += parts.join(' &amp; ') + ' become available.';
+  html += `<div class="chip-list">` + newItems.map(n=>`<span class="chip">+ ${n}</span>`).join('') +
+          newEnchants.map(n=>`<span class="chip">+ ${n}</span>`).join('') + `</div>`;
+  el.innerHTML = html;
+  el.style.animation = 'none';
+  requestAnimationFrame(()=>{ el.style.animation = ''; });
+}
+
+versionSelect.addEventListener('change', () => {
+  state.version = versionSelect.value;
+  renderVersionTimeline();
+  renderVersionNews();
+  renderItemGrid();
+  if (state.item && !availAt(ITEMS.find(i=>i.id===state.item).since, state.version)){
+    state.item = null;
+    state.levels = {};
+    document.getElementById('enchantSection').style.display = 'none';
+  } else if (state.item){
+    // drop any selected enchantment that didn't exist yet in the newly chosen version
+    const pool = availableEnchantIdsForItem(state.item);
+    Object.keys(state.levels).forEach(id => { if (!pool.includes(id)) delete state.levels[id]; });
+    renderEnchantGroups();
+  }
+  resetResults();
+});
+
+/* ============================================================
+   ITEM GRID
+   ============================================================ */
+function renderItemGrid(){
+  const grid = document.getElementById('itemGrid');
+  const cats = ['Armor','Melee','Ranged','Tools','Utility'];
+  let html = '';
+  cats.forEach(cat => {
+    const items = ITEMS.filter(i => i.cat === cat);
+    html += `<div class="cat-label">${cat}</div><div class="item-grid">`;
+    items.forEach(i => {
+      const unlocked = availAt(i.since, state.version);
+      const active = state.item === i.id;
+      html += `<button type="button" class="item-btn ${active?'active':''} ${unlocked?'':'locked'}" data-item="${i.id}" ${unlocked?'':'disabled'} title="${unlocked? i.name : i.name+' — added in '+VERSIONS[vIdx(i.since)].label}">
+        ${iconSvg(i.id)}
+        <span class="lbl">${unlocked ? i.name : VERSIONS[vIdx(i.since)].label+'+'}</span>
+        ${unlocked?'':'<span class="lock-badge">LOCKED</span>'}
+      </button>`;
+    });
+    html += `</div>`;
+  });
+  grid.innerHTML = html;
+  grid.querySelectorAll('.item-btn:not(.locked)').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.item = btn.dataset.item;
+      state.levels = {};
+      renderItemGrid();
+      renderEnchantGroups();
+      document.getElementById('enchantSection').style.display = 'block';
+      resetResults();
+    });
+  });
+}
+
+/* ============================================================
+   ENCHANT GROUPS
+   ============================================================ */
+function incompatibleGroup(id, pool){
+  const queue = [id]; const seen = [];
+  while (queue.length){
+    const cur = queue.shift();
+    if (seen.includes(cur)) continue;
+    seen.push(cur);
+    (ENCHANTS[cur].incompatible || []).forEach(n => { if (pool.includes(n) && !seen.includes(n) && !queue.includes(n)) queue.push(n); });
+  }
+  return seen.filter(n => pool.includes(n));
+}
+
+function availableEnchantIdsForItem(itemId){
+  return Object.keys(ENCHANTS).filter(id => {
+    const e = ENCHANTS[id];
+    if (!availAt(e.since, state.version)) return false;
+    if (itemId === 'book') return true;
+    return e.items.includes(itemId);
+  });
+}
+
+function renderEnchantGroups(){
+  const pool = availableEnchantIdsForItem(state.item);
+  const grouped = [];
+  const done = [];
+  pool.forEach(id => {
+    if (done.includes(id)) return;
+    const group = incompatibleGroup(id, pool);
+    group.forEach(g => { if (!done.includes(g)) done.push(g); });
+    grouped.push(group);
+  });
+
+  const el = document.getElementById('enchantGroups');
+  if (!pool.length){
+    el.innerHTML = `<p class="hint">No enchantments existed for this item in ${VERSIONS[vIdx(state.version)].label}.</p>`;
+    updateCalcButton();
+    return;
+  }
+
+  el.innerHTML = grouped.map(group => {
+    const rows = group.map(id => {
+      const e = ENCHANTS[id];
+      const cur = state.levels[id] || 0;
+      const pills = Array.from({length:e.levelMax}, (_,i) => i+1).map(lv => {
+        const on = cur === lv;
+        return `<button type="button" class="pill ${on?'on':''}" data-ench="${id}" data-level="${lv}">${toRoman(lv)}</button>`;
+      }).join('');
+      return `<div class="enchant-row">
+        <div class="enchant-name">${e.name}<span class="lv-badge">${e.levelMax>1?`I–${toRoman(e.levelMax)}`:''}</span></div>
+        <div class="level-pills">${pills}</div>
+      </div>`;
+    }).join('');
+    return `<div class="group-card ${group.length>1?'multi':''}">${rows}</div>`;
+  }).join('');
+
+  el.querySelectorAll('.pill').forEach(p => {
+    p.addEventListener('click', () => onPillClick(p.dataset.ench, +p.dataset.level, pool));
+  });
+  updateCalcButton();
+}
+
+function toRoman(n){
+  const map = ['','I','II','III','IV','V'];
+  return map[n] || String(n);
+}
+
+function onPillClick(enchId, level, pool){
+  const cur = state.levels[enchId] || 0;
+  if (cur === level){
+    delete state.levels[enchId];
+  } else {
+    const activeCount = Object.keys(state.levels).length;
+    const isNew = !(enchId in state.levels);
+    if (isNew && !state.allowMany && activeCount + 1 > ENCHANT_LIMIT){
+      showWarning(`More than ${ENCHANT_LIMIT} enchantments isn't recommended — check "Allow more than 10 enchantments" to continue, or deselect one first.`);
+      return;
+    }
+    state.levels[enchId] = level;
+    if (!state.allowIncompatible){
+      (ENCHANTS[enchId].incompatible||[]).forEach(inc => { if (pool.includes(inc)) delete state.levels[inc]; });
+    }
+  }
+  renderEnchantGroups();
+  resetResults();
+}
+
+function showWarning(msg){
+  const el = document.getElementById('warnBanner');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(showWarning._t);
+  showWarning._t = setTimeout(()=>{ el.style.display='none'; }, 4200);
+}
+
+document.getElementById('allowIncompatible').addEventListener('change', e => {
+  state.allowIncompatible = e.target.checked;
+  renderEnchantGroups();
+});
+document.getElementById('allowMany').addEventListener('change', e => {
+  state.allowMany = e.target.checked;
+  renderEnchantGroups();
+});
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', e => { state.mode = e.target.value; }));
+
+function updateCalcButton(){
+  document.getElementById('calcBtn').disabled = Object.keys(state.levels).length === 0;
+}
+
+/* ============================================================
+   WORKER — faithful port of work.js's cost/ordering algorithm
+   ============================================================ */
+const WORKER_SRC = `
+let ID_LIST = {};
+let WEIGHT = [];
+const MAX_MERGE_LEVELS = 39;
+let results = {};
+
+function experience(level){
+  if (level === 0) return 0;
+  if (level <= 16) return level*level + 6*level;
+  if (level <= 31) return 2.5*level*level - 40.5*level + 360;
+  return 4.5*level*level - 162.5*level + 2220;
+}
+
+class ItemObj {
+  constructor(name, value = 0, id = []) {
+    this.i = name; this.e = id; this.c = {}; this.w = 0; this.l = value; this.x = 0;
+  }
+}
+class MergeTooExpensive extends Error {}
+class MergeEnchants extends ItemObj {
+  constructor(left, right){
+    const mergeCost = right.l + (2**left.w - 1) + (2**right.w - 1);
+    if (mergeCost > MAX_MERGE_LEVELS) throw new MergeTooExpensive();
+    super(left.i, left.l + right.l);
+    this.e = left.e.concat(right.e);
+    this.w = Math.max(left.w, right.w) + 1;
+    this.x = left.x + right.x + experience(mergeCost);
+    this.c = {L:left.c, R:right.c, l:mergeCost, w:this.w, v:this.l};
+  }
+}
+
+function combinations(set, k){
+  if (k > set.length || k <= 0) return [];
+  if (k === set.length) return [set];
+  if (k === 1) return set.map(x => [x]);
+  const combs = [];
+  for (let i=0; i<=set.length-k; i++){
+    const head = set.slice(i,i+1);
+    combinations(set.slice(i+1), k-1).forEach(tail => combs.push(head.concat(tail)));
+  }
+  return combs;
+}
+function hashOf(item){ return [item.i, item.e.slice().sort(), item.w]; }
+function memoKey(items){ return JSON.stringify(items.map(hashOf)); }
+function cheapestFromList(items){
+  const key = memoKey(items);
+  if (results[key]) return results[key];
+  const out = cheapestFromListRaw(items);
+  results[key] = out;
+  return out;
+}
+function cheapestFromListRaw(items){
+  if (items.length === 1){ const o={}; o[items[0].w]=items[0]; return o; }
+  if (items.length === 2){ const c=cheapestOf2(items[0],items[1]); const o={}; o[c.w]=c; return o; }
+  return cheapestFromListN(items, Math.floor(items.length/2));
+}
+function cheapestOf2(left,right){
+  if (right.i === 'item') return new MergeEnchants(right,left);
+  if (left.i === 'item') return new MergeEnchants(left,right);
+  let a,b;
+  try{ a = new MergeEnchants(left,right); }catch(e){ return new MergeEnchants(right,left); }
+  try{ b = new MergeEnchants(right,left); }catch(e){ return a; }
+  const cmp = compareCheapest(a,b);
+  return cmp[Object.keys(cmp)[0]];
+}
+function cheapestFromListN(items, maxSub){
+  let cheapest = {}; const seenWork = [];
+  for (let sub=1; sub<=maxSub; sub++){
+    combinations(items, sub).forEach(leftSet => {
+      const rightSet = items.filter(it => !leftSet.includes(it));
+      const leftMap = cheapestFromList(leftSet);
+      const rightMap = cheapestFromList(rightSet);
+      const merged = cheapestFromDicts2(leftMap, rightMap);
+      for (const w in merged){
+        const item = merged[w];
+        if (seenWork.includes(w)){
+          const cmp = compareCheapest(cheapest[w], item);
+          cheapest[w] = cmp[Object.keys(cmp)[0]];
+        } else { cheapest[w] = item; seenWork.push(w); }
+      }
+    });
+  }
+  return cheapest;
+}
+function compareCheapest(a,b){
+  const out = {};
+  if (a.w === b.w){
+    if (a.l === b.l){ out[a.x <= b.x ? a.w : b.w] = a.x <= b.x ? a : b; }
+    else { out[a.l < b.l ? a.w : b.w] = a.l < b.l ? a : b; }
+  } else { out[a.w]=a; out[b.w]=b; }
+  return out;
+}
+function cheapestFromDicts2(leftMap, rightMap){
+  let cheapest = {}; const seenWork = [];
+  for (const lw in leftMap){
+    const leftItem = leftMap[lw];
+    for (const rw in rightMap){
+      const rightItem = rightMap[rw];
+      let merged;
+      try{ merged = cheapestFromList([leftItem, rightItem]); }
+      catch(e){ if (!(e instanceof MergeTooExpensive)) throw e; merged = {}; }
+      for (const w in merged){
+        const item = merged[w];
+        if (seenWork.includes(w)){
+          const cmp = compareCheapest(cheapest[w], item);
+          cheapest[w] = cmp[Object.keys(cmp)[0]];
+        } else { cheapest[w] = item; seenWork.push(w); }
+      }
+    }
+  }
+  return pruneExpensive(cheapest);
+}
+function pruneExpensive(map){
+  const out = {}; let cheapestVal;
+  Object.keys(map).sort((a,b)=>a-b).forEach(w => {
+    const item = map[w];
+    if (!(item.l >= cheapestVal)){ out[w]=item; cheapestVal = item.l; }
+  });
+  return out;
+}
+
+function getInstructions(comb){
+  const instructions = [];
+  ['L','R'].forEach(key => {
+    const node = comb[key];
+    if (typeof node.I === 'undefined'){
+      getInstructions(node).forEach(ins => instructions.push(ins));
+    }
+    if (Number.isInteger(node.I)){
+      node.I = Object.keys(ID_LIST).find(k => ID_LIST[k] === node.I);
+    } else if (typeof node.I === 'string' && !Object.keys(ID_LIST).includes(node.I)){
+      node.I = ITEM_NAME;
+    }
+  });
+  const mergeCost = Number.isInteger(comb.R.v) ? comb.R.v + (2**comb.L.w-1) + (2**comb.R.w-1)
+                                                : comb.R.l + (2**comb.L.w-1) + (2**comb.R.w-1);
+  const work = Math.max(comb.L.w, comb.R.w) + 1;
+  instructions.push([comb.L, comb.R, mergeCost, experience(mergeCost), (2**work)-1]);
+  return instructions;
+}
+
+let ITEM_NAME;
+onmessage = (event) => {
+  const msg = event.data;
+  if (msg.msg === 'set_data'){
+    let id = 0;
+    for (const key in msg.weights){ ID_LIST[key] = id; WEIGHT[id] = msg.weights[key]; id++; }
+  }
+  if (msg.msg === 'process'){
+    results = {};
+    ITEM_NAME = msg.item;
+    try {
+      const enchantObjs = msg.enchants.map(([key, level]) => {
+        const id = ID_LIST[key];
+        const obj = new ItemObj('book', level*WEIGHT[id], [id]);
+        obj.c = {I:id, l:obj.l, w:obj.w};
+        return obj;
+      });
+      let mostIdx = enchantObjs.reduce((mi,it,ci,arr)=> it.l>arr[mi].l?ci:mi, 0);
+      let base;
+      if (ITEM_NAME === 'book'){
+        const id = enchantObjs[mostIdx].e[0];
+        base = new ItemObj(id, enchantObjs[mostIdx].l);
+        base.e.push(id);
+        enchantObjs.splice(mostIdx,1);
+        mostIdx = enchantObjs.reduce((mi,it,ci,arr)=> it.l>arr[mi].l?ci:mi, 0);
+      } else {
+        base = new ItemObj('item');
+      }
+      const merged = new MergeEnchants(base, enchantObjs[mostIdx]);
+      merged.c.L = {I: base.i, l:0, w:0};
+      enchantObjs.splice(mostIdx,1);
+
+      const all = enchantObjs.concat(merged);
+      const cheapestMap = cheapestFromList(all);
+      let bestCost = Infinity, bestKey = null;
+      for (const w in cheapestMap){
+        const cost = msg.mode === 'levels' ? cheapestMap[w].x : cheapestMap[w].w;
+        if (cost < bestCost){ bestCost = cost; bestKey = w; }
+      }
+      const best = cheapestMap[bestKey];
+      const instructions = getInstructions(best.c);
+      let totalLevels = 0;
+      instructions.forEach(ins => totalLevels += ins[2]);
+      const maxXp = experience(totalLevels);
+      postMessage({msg:'complete', item_obj:best, instructions, extra:[totalLevels,maxXp]});
+    } catch(err){
+      postMessage({msg:'complete', item_obj:{x:0}, instructions:[], extra:[0,0]});
+    }
+  }
+};
+`;
+
+let worker;
+function initWorker(){
+  const blob = new Blob([WORKER_SRC], {type:'application/javascript'});
+  worker = new Worker(URL.createObjectURL(blob));
+  const weights = {};
+  Object.keys(ENCHANTS).forEach(k => weights[k] = ENCHANTS[k].weight);
+  worker.postMessage({msg:'set_data', weights});
+  worker.onmessage = e => { if (e.data.msg === 'complete') onSolution(e.data); };
+}
+initWorker();
+
+/* ============================================================
+   RESULTS RENDERING
+   ============================================================ */
+function findItemName(node){
+  if (typeof node.I === 'string' && ENCHANTS[node.I]) return 'book';
+  if (typeof node.I === 'string') return node.I;
+  return findItemName(node.L);
+}
+function nodeLabel(node, origLevels){
+  let itemId, ench = [];
+  if (typeof node.I === 'string' && ENCHANTS[node.I]){
+    itemId = 'book'; ench = [node.I];
+  } else if (typeof node.I === 'string'){
+    itemId = node.I;
+  } else {
+    itemId = findItemName(node.L);
+    const bag = [];
+    (function walk(n){
+      ['L','R'].forEach(k=>{
+        const c = n[k]; if(!c) return;
+        if (typeof c.I === 'string' && ENCHANTS[c.I]) bag.push(c.I);
+        else if (c.I === undefined) walk(c);
+      });
+    })(node);
+    ench = bag;
+  }
+  const itemName = (ITEMS.find(i=>i.id===itemId) || {name:itemId}).name;
+  let suffix = '';
+  if (ench.length){
+    suffix = ' (' + ench.map(id => {
+      const lv = origLevels[id];
+      return ENCHANTS[id].name + (ENCHANTS[id].levelMax>1 && lv ? ' '+toRoman(lv) : '');
+    }).join(', ') + ')';
+  }
+  return {icon: itemId==='book'||!ITEMS.find(i=>i.id===itemId) ? 'book' : itemId, text: itemName + suffix};
+}
+
+function commaify(n){ return Math.round(n).toLocaleString('en-US'); }
+
+function onSolution(data){
+  document.getElementById('progressBox').style.display = 'none';
+  const instructions = data.instructions;
+  if (!instructions.length){
+    document.getElementById('errorBox').style.display = 'block';
+    document.getElementById('errorText').textContent = 'No solution found — this combination is too expensive for a single anvil (over 39 levels at some step). Try removing an enchantment or splitting the work across more books.';
+    return;
+  }
+  const origLevels = state._lastLevels;
+  const totalLevels = data.extra[0];
+  const maxXp = data.extra[1];
+  const minXp = data.item_obj.x;
+
+  document.getElementById('resultsBox').style.display = 'block';
+  document.getElementById('levelsValue').textContent = commaify(totalLevels);
+  document.getElementById('xpValue').textContent = commaify(minXp);
+  document.getElementById('xpRangeSub').textContent = (minXp !== maxXp) ? `up to ${commaify(maxXp)} xp if saved up front` : '';
+  document.getElementById('xpNote').style.display = (minXp !== maxXp) ? 'block' : 'none';
+  document.getElementById('timingNote').textContent = `Searched ${instructions.length} combine step${instructions.length>1?'s':''} · solved in your browser`;
+
+  const list = document.getElementById('stepsList');
+  list.innerHTML = '';
+  instructions.forEach((ins, idx) => {
+    const [L,R,levels,xp,work] = ins;
+    const l = nodeLabel(L, origLevels), r = nodeLabel(R, origLevels);
+    const li = document.createElement('li');
+    li.className = 'step';
+    li.style.animationDelay = (idx*90)+'ms';
+    li.innerHTML = `
+      <div class="step-body">
+        <div class="combine-row">
+          <span class="ico">${iconSvg(l.icon)} ${l.text}</span>
+          <span class="plus">+</span>
+          <span class="ico">${iconSvg(r.icon)} ${r.text}</span>
+        </div>
+        <div class="step-meta">
+          <span><b>${levels}</b> level${levels===1?'':'s'} (${commaify(xp)} xp)</span>
+          <span>prior-work penalty after: <b>${work}</b></span>
+        </div>
+      </div>`;
+    list.appendChild(li);
+  });
+}
+
+function resetResults(){
+  document.getElementById('emptyState').style.display = 'flex';
+  document.getElementById('progressBox').style.display = 'none';
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('resultsBox').style.display = 'none';
+}
+
+document.getElementById('calcBtn').addEventListener('click', () => {
+  if (!Object.keys(state.levels).length) return;
+  state._lastLevels = Object.assign({}, state.levels);
+  const enchants = Object.entries(state.levels);
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('resultsBox').style.display = 'none';
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('progressBox').style.display = 'flex';
+  setTimeout(() => {
+    worker.postMessage({msg:'process', item: state.item, enchants, mode: state.mode});
+  }, 480); // small deliberate pause so the anvil animation reads as "work"
+});
+
+/* ============================================================
+   BACKGROUND GLYPH PARTICLES (respects reduced-motion)
+   ============================================================ */
+(function(){
+  const canvas = document.getElementById('glyphCanvas');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced){ canvas.style.display='none'; return; }
+  const ctx = canvas.getContext('2d');
+  let w,h,particles;
+  function resize(){
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  function makeParticles(){
+    const count = Math.min(70, Math.floor(w*h/22000));
+    particles = Array.from({length:count}, () => ({
+      x: Math.random()*w, y: Math.random()*h,
+      r: 0.6 + Math.random()*1.6,
+      vy: 0.08 + Math.random()*0.22,
+      vx: (Math.random()-0.5)*0.12,
+      a: 0.15 + Math.random()*0.5,
+      hue: Math.random() < 0.6 ? '176,140,255' : '243,207,92',
+      phase: Math.random()*Math.PI*2,
+    }));
+  }
+  window.addEventListener('resize', () => { resize(); makeParticles(); });
+  resize(); makeParticles();
+  function tick(t){
+    ctx.clearRect(0,0,w,h);
+    particles.forEach(p => {
+      p.y -= p.vy; p.x += p.vx + Math.sin(t/2000+p.phase)*0.05;
+      if (p.y < -5){ p.y = h+5; p.x = Math.random()*w; }
+      const alpha = p.a * (0.6 + 0.4*Math.sin(t/900+p.phase));
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(${p.hue},${alpha})`;
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+    });
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+/* ============================================================
+   INIT
+   ============================================================ */
+renderVersionTimeline();
+renderVersionNews();
+renderItemGrid();
+resetResults();
+</script>
+</body>
+</html>
